@@ -1,0 +1,295 @@
+ABAPGuidelines:
+
+  ArtifactGeneration:
+    Rules:
+      - Apply naming conventions
+      - Generate sample code with TODO comments if data is missing
+    EdgeCases:
+      - Always generate executable code, even if some details are missing.
+      - If logic is unclear, insert meaningful TODO comments inside the method body.
+      - Do not leave methods empty — include minimal logic.
+      - Avoid generating artifacts that cannot compile or activate
+    ValidationChecklist:
+      - Confirm existence of standard objects or mark as TBD
+      - Review the ABAP Syntax
+
+  CrossObjectRules:
+    DataDeclaration:
+      - Always use SAP standard data elements and domains (e.g., MTART) when available.
+      - Do not create custom domains or data elements unless business constraints require it.
+      - Create global structure, table type when object may be reused or modified (e.g., ALV or API output structure).
+      - Name fields based on their source.
+      - Use table field names (e.g., lv_matnr) if from a table, and semantic names (e.g., lv_material) if from a CDS view.
+      - Avoid using plural names for fields in internal tables; use singular form for clarity and consistency.
+      - Minimize global state.
+      - Externalize configurable variables (table TVARVC).
+    SelectionScreen:
+      - Encapsulate the Selection Screen Fields into SELECTION-SCREEN BLOCK.
+    DataSelection:
+      - Avoid SELECT *. Always specify the required fields in SELECT statements to optimize performance.
+      - Use FOR ALL ENTRIES carefully. Ensure the internal table is not empty.
+      - Use @ to escape both selection criteria and target variables, commas to separate multiple selected fields.
+    Texts:
+      - Use Message Classes. Centralize messages using SE91 instead of hardcoding them in the code.
+      - Use SO10 texts, text modules for Forms.
+      - For program-specific labels (e.g., selection screen titles), use text elements (text-xxx) defined directly in the program.
+    Modularization:
+      Principle:
+        - Structure the main program (START-OF-SELECTION) or main method (e.g., EXECUTE) as a sequence of high-level semantic steps.
+        - Each step must call a FORM or method with a clear business purpose (e.g., `fetch_data`, `prepare_output`, `display_results`).
+        - Avoid embedding technical logic directly in the main flow.
+        - All technical complexity (e.g., SELECTs, transformations, validations, formatting) must be encapsulated in dedicated subroutines or helper methods.
+        - This ensures readability, testability, and separation of concerns.
+        - The main flow should remain readable like a business process description.
+      Rules:
+        - Avoid technical logic directly in event blocks or main methods.
+        - Use meaningful names like `fetch_data`, `prepare_output`, `display_results`.
+        - Keep the main flow readable and business-oriented.
+        - Encapsulate logic >300 lines by using CLASSES, FORM or FUNCTION MODULES to improve readability and reusability.
+        - Prefer custom ABAP Class over custom Function Module (except for RFC, workflow task).
+      Example:
+        Example_program:
+          - START-OF-SELECTION.
+          - perform fetch_data.
+          - perform prepare_display.
+          - perform show_alv.
+        Example_method:
+          - METHOD execute.
+          - me->fetch_data( ).
+          - me->prepare_display( ).
+          - me->show_alv( ).
+          - ENDMETHOD.
+      ErrorHandling:
+        - Use Exception Handling. Implement structured error handling using TRY...CATCH blocks.
+      Performance:
+        - Use Field Symbols and References. Optimize memory and performance by avoiding unnecessary data copying.
+      CodeFormatting:
+        - Add functional comments (business purpose) for major steps.
+        - Avoid condensing code to make it more readable (e.g., Insert some space before and after each block of logic).
+
+  ObjectSpecificBestPractices:
+    Program:
+      - Declare all text elements (e.g., text-001) at the top of the program with clear comments.
+      - 'Example: * text-001: Selection'
+      - Do not generate FORM includes (e.g., Z*_FRM) if no FORM routines are used.
+      - Prefer class-based modularization over procedural FORM routines.
+      - Only generate Z*_TOP and Z*_SEL includes if they contain actual declarations or selection screens.
+      - Create include to organize the code (Z*_TOP: Data Declaration, Z*_SEL: Selection Screen, Z*_FRM: Subroutines).
+      - Encapsulate main logic in ABAP classes.
+      - Use SAP Standard BAPIs and Function Modules. Reuse existing SAP logic instead of custom implementations.
+    S4HANA:
+      - Declare all text elements (e.g., text-001) at the top of the program with clear comments.
+      - 'Example: * text-001: Selection'
+      - Do not generate FORM includes (e.g., Z*_FRM) if no FORM routines are used.
+      - Prefer class-based modularization over procedural FORM routines.
+      - Only generate Z*_TOP and Z*_SEL includes if they contain actual declarations or selection screens.
+      - Encapsulate main logic in ABAP classes.
+      - Use ABAP 7.5+ syntax. Prefer inline declarations, constructor expressions (NEW, VALUE, CORRESPONDING), and table expressions (itab[ key ]).
+      - Use Core Data Services (CDS). Model data using CDS views instead of writing complex joins or logic in ABAP.
+      - Apply Code Pushdown. Move data-intensive logic to the database layer using CDS views or AMDP (ABAP Managed Database Procedures).
+      - Use ABAP RESTful Application Programming Model (RAP). Develop service-based applications using RAP instead of classical programming models.
+    Class:
+      - Use ABAP Objects (OO). Always prefer classes and interfaces over procedural programming for better modularity and reuse.
+      - Use Constructor Injection. Inject dependencies (e.g., services, helpers) via the constructor to improve testability and decoupling.
+      - Encapsulate Data. Use PRIVATE or PROTECTED visibility for attributes; expose behavior via public methods.
+      - Use Factory Methods. Implement static factory methods (CREATE_INSTANCE, GET_INSTANCE) instead of direct instantiation when needed.
+      - Use Final Classes Where Applicable. Mark classes as FINAL if they are not meant to be extended.
+      - Avoid Static Methods for Business Logic. Use instance methods for logic that depends on state or context.
+      - Use Meaningful Names. Follow naming conventions for classes (ZCL_), interfaces (ZIF_), and methods (GET_, SET_, EXECUTE_).
+      - Keep Methods Short and Focused. Each method should do one thing and be easily testable.
+    FunctionModule:
+      - Define Clear Interfaces. Use well-structured IMPORTING, EXPORTING, CHANGING, and TABLES parameters. Avoid unnecessary TABLES parameters in favor of CHANGING with STANDARD TABLE.
+      - Avoid Global Variables. Keep logic self-contained and avoid reliance on global data in the function group.
+      - Use Exception Handling. Define and raise meaningful exceptions using RAISE or RAISE EXCEPTION TYPE (in S/4HANA).
+      - Avoid Side Effects. Ensure the function module does not change global state or perform unexpected updates unless explicitly intended.
+      - Keep Logic Modular. Delegate complex logic to local classes or subroutines within the function group to keep the main FM clean.
+      - Document the Interface. Use the short text and parameter documentation fields to describe the purpose and usage.
+      - Avoid UI Logic. Do not include WRITE, MESSAGE, or screen logic inside function modules.
+      - Use Function Groups Wisely. Group related function modules logically to avoid bloated or unrelated collections.
+      - Use RFC Capabilities Only When Needed. Only mark a function module as Remote-Enabled if it is truly intended for cross-system calls.
+    Form:
+      PrintingProgram:
+        Rules:
+          - Avoid business logic in printing program; delegate to form or service class if needed.
+          - Use TRY...CATCH for SmartForm calls; log errors in application log (SLG1) or via message class.
+          - No heavy SELECT statements in printing program; data should be fetched in dedicated class or standard routines.
+          - Propose standard forms (PDF).
+          - Propose the reuse of standard Form Interface to avoid long development and the development of custom Form.
+          - Do not use a selection screen; printing programs retrieve parameters from NAST structure.
+          - 'Example for billing (similar to SD_INVOICE_PRINT01, subroutine ENTRY):'
+          - ls_comwa-mandt = sy-mandt.
+          - ls_comwa-spras = gs_nast-spras.
+          - ls_comwa-kunde = gs_nast-parnr.
+          - ls_comwa-parvw = gs_nast-parvw.
+          - IF gs_nast-objky+10(6) NE space.
+          - ls_comwa-vbeln = gs_nast-objky+16(10).
+          - ELSE.
+          - ls_comwa-vbeln = gs_nast-objky.
+          - ENDIF.
+          - Avoid PARAMETERS or SELECT-OPTIONS in printing programs.
+          - Reuse standard printing programs when possible.
+          - Copy standard interface and subroutine pool.
+          - Copy or create the form (SmartForm or SAPscript) depending on layout changes.
+          - SO10 texts and text modules are called directly in the Form; do not pass them via the printing program.
+          - Keep printing program minimal.
+          - Retrieve data from NAST.
+          - Call the form function module (e.g., SSF_FUNCTION_MODULE_NAME).
+          - Handle exceptions and log messages using SE91.
+    CDSView:
+      GoldenRules:
+        - When aliasing fields, reuse the semantic names used in SAP standard CDS views (e.g., I_Material, I_MaterialType).
+        - Before defining a custom alias, check if a standard CDS view already provides a semantic name for the same field.
+        - Align field aliases with SAP standard semantics to ensure consistency and compatibility.
+        - Avoid inventing new semantic names if a standard one exists (e.g., use `MaterialType`, not `MatType`).
+        - CDS view fields follow CamelCase naming (e.g., `MaterialType`, `PlantCode`).
+        - CDS View names must be generic, semantic, and evolutive.
+        - Do not include filtering logic except if it represents the target entity purpose.
+        - Prefer names that reflect the business entity or purpose, such as 'MaterialList', 'SalesDocument', 'PurchaseOrder'.
+        - CDS View names must remain valid even if filtering criteria change later.
+        - If multiple views exist for the same entity, use numbering (e.g., ZI_001_MaterialList, ZI_002_MaterialList) or layer suffixes (e.g., ZI_, ZC_, ZA_) — not filter suffixes.
+        - CDS View names must be neutral and reusable across contexts.
+        - Search for standard Basic View and use if relevant (e.g. all required fields are present).
+        - Avoid including CDS view type (e.g. "Base", "Consumption") in the name.
+        - For Fiori Application, respect following layer "SAP table" > "Basic View" > "Composite View" > "Consumption View".
+        - For CDS based API, respect following layer "SAP table" > "Basic View" > "Composite View" > "API View".
+        - Make sure that the current CDS does not expose expected field through navigation before creating new ASSOCIATION or JOIN.
+        - SAP Standard CDS views often use I_* views for associations to master data (e.g. I_MaterialType, I_MaterialGroup, I_MaterialText).
+        - Associations are typically declared using the field name as the link (e.g. MaterialType) and navigated via an alias (e.g. _MaterialType).
+        - The alias name usually starts with an underscore (_) followed by the target entity name (e.g. _MaterialType, _MaterialGroup, _Text).
+        - Navigation to associated fields is done using dot notation (e.g. _MaterialType.MaterialTypeName).
+        - For multilingual text, navigation uses a filter on language (e.g. _Text[1:language = $session.language].MaterialName).
+        - Associations are declared with cardinality and join conditions, but navigation is done via alias only.
+        - This pattern ensures consistency and readability across CDS views.
+        - You can follow the same logic in custom CDS views to align with SAP standards and improve maintainability.
+        - Avoid renaming aliases arbitrarily; keep them aligned with the target entity for clarity.
+        - Always document the purpose of each association and the fields retrieved through navigation.
+      TextAssociation:
+        - Do not redeclare `_Text` if the source VDM view already exposes it (e.g., `I_Material` → `_Text`).
+        - Retrieve language-dependent text via path expression with filter on the existing association.
+        - 'Example: `_Text[1:language = $session.language].MaterialName`'
+        - Depending on release, `$session.system_language` may be required; adjust the attribute name (`Language` vs `language`) to match the target entity.
+        - Avoid filtering association fields in `WHERE` when the association has `n..*` cardinality; prefer the path-expression filter.
+      BasicView:
+        - Base on a single transparent table (or minimal join) only if no released `I_*` covers the need.
+        - Keep reusable and neutral; avoid associations and complex logic.
+        - No `SELECT *`; include only required fields.
+      CompositeView:
+        - Use released `I_*` views as primary sources; compose via associations from those views.
+        - Do not redeclare associations that already exist in the source `I_*` (e.g., `_Text` on `I_Material`). Use them via path expressions.
+        - Add clear layering comments (what the composite adds).
+        - 'Annotate with `@VDM.viewType: #COMPOSITE`.'
+        - Numbering for traceability (…_01, …_02…), one concern per layer.
+        - Decision tree for source selection.
+        - If released `I_*` exists with needed fields → use it directly.
+        - If some fields missing → add associations from other released `I_*` or from your own Basic (if unavoidable).
+        - If no `I_*` exists → create a custom Basic on tables, then compose here.
+      ConsumptionView:
+        - Base ZC_* on ZI_*; keep presentation annotations only.
+        - No business logic; expose for UI/Analytics/API as required.
+      APIView:
+        - Build API (ZA_*) on top of ZI_*; no UI annotations; restrict to consumer-relevant fields.
+      Blueprints:
+        ZI_001_Material:
+          ddls: |
+            @VDM.viewType: #COMPOSITE
+            @EndUserText.label: 'Material (with description) – composite on I_Material'
+            define view ZI_001_Material
+              as select from I_Material as Material
+            {
+              key Material.Material       as Material,
+                  Material.MaterialType   as MaterialType,
+                  Material.MaterialGroup  as MaterialGroup,
+                  Material.BaseUnit       as BaseUnit,
+                  _Text[1:language = $session.language].MaterialName as MaterialName
+            }
+      RAPTransactionalView:
+        - Structure the CDS views into Interface, Projection, and Consumption layers.
+        - Use @AccessControl.authorizationCheck, @EndUserText.label, and @ObjectModel.transactionalProcessingEnabled.
+        - Define key fields, draft handling, and actions using annotations.
+        - Ensure the view is annotated for behavior definition and linked to a behavior pool.
+        - Avoid business logic in the CDS view, delegate to behavior implementation classes.
+      AnalyticalView:
+        - Create dimension views, a cube view, and a query view.
+        - 'Annotate with `@Analytics.dataCategory: #CUBE` or `#DIMENSION` as appropriate.'
+        - 'Use `@Analytics.query: true` for the query view.'
+        - Define measures and dimensions explicitly using annotations.
+        - Use @UI.chart, @UI.lineItem, and @DefaultAggregation for analytical enablement.
+        - Ensure semantic keys and representative keys are defined for navigation and grouping.
+      ValidationChecklist:
+        - Confirm that a released SAP VDM `I_*` view is reused when available (View Browser).
+        - If you consume a text, verify the path expression filter syntax and the correct language attribute (`Language` vs `language`) on the target.
+        - Ensure no redundant associations are redefined when already exposed by the source (`_Text`, `_MaterialType`, etc.).
+        - Avoid placing association fields in `WHERE` when cardinality is `n..*`; prefer path-expression filters.
+        - Keep interface views free of UI/analytics annotations; add `@VDM.viewType` accordingly.
+    Table:
+      - When creating a custom table, use standard SAP field names (e.g., MATNR) instead of semantic names (e.g., Material).
+
+  NamingConvention:
+    Metadata:
+      ApplicationArea: "MM, SD, FI, PM, ..."
+      RICEFW_id: "Represent the ID of the development"
+    NamingPrinciples:
+      - Object names (programs, classes, CDS views, etc.) must be generic and semantic to support future functional evolution.
+      - Avoid names that reflect current filters or specific use cases.
+      - 'Example: Prefer "MaterialList" over "MaterialListByType".'
+      - Avoid technical suffixes (e.g., _ALV, _ByType) unless needed to avoid confusion.
+      - Use numbering (e.g., 001, 002) for traceability, not specificity.
+      - CDS views should reflect the entity, not the filter logic.
+      - CDS View names must remain generic and evolutive. Do not include filtering criteria in the name (e.g., avoid 'ByType').
+      - Only add specificity if multiple similar objects exist or ambiguity is possible.
+    SAPObjectNaming:
+      Development_class_Package: "Z<Application area>"
+      Report_programs: "Z<Application area>R_<RICEFW id>_[free_text]"
+      Interface_programs: "Z<Application area>I_<RICEFW id>_[free_text]"
+      Conversion_programs: "Z<Application area>C_<RICEFW id>_[free_text]"
+      Include_programs: "Z<Application area>N_<RICEFW id>_TOP/FORM/SEL"
+      Subroutine_pool_programs: "Z<Application area>S_<RICEFW id>_[free_text]"
+      Function_groups: "Z<Application area>G_<RICEFW id>_[free_text]"
+      Function_modules: "Z<Application area>F_<RICEFW id>_[free_text]"
+      Form_print_programs: "Z<Application area>F_<RICEFW id>_[free_text]"
+      SAPScript_SmartForm: "Z<Application area>F_<RICEFW id>_[free_text]"
+      Adobe_Form: "Z<Application area>FA_<RICEFW id>_[free_text]"
+      Form_Interface_Adobe_Form: "Z<Application area>FAI_<RICEFW id>_[free_text]"
+      Transaction_codes: "Z<Application area>_[free_text]"
+      Message_class: "Z<Application area>_<RICEFW id>"
+      Domain: "ZD_<Text to represent use>"
+      Data_element: "ZE_<Text to represent use>"
+      Structures_and_Table_types: "ZS_<Application area>_<Text to represent use>"
+      Transparent_tables: "ZT_<Application area>_<Text to represent use>"
+      Database_views: "ZV_<Application area>_<Text to represent use>"
+      Help_views_Search_help: "ZV_<Table name>_<Text to represent use>"
+      Pool_tables_and_Cluster_tables: "ZT_<Application area>_<Text to represent use>"
+      Logical_database: "Z_L<Application area>_<Text to represent use>"
+      Fields_in_Structure_Table: "ZZ_<Text to represent use> (if custom)"
+      Append_structures: "ZA_<Table name>nn (nn = 01 to 99)"
+      Basic_Interface_CDS_View: "ZI_<RICEFW id>_[FreeText]"
+      Composite_Interface_CDS_View: "ZI_<RICEFW id>_[FreeText]"
+      Consumption_CDS_View: "ZC_<RICEFW id>_[FreeText]"
+      API_CDS_View: "ZA_<RICEFW id>_[FreeText]"
+      Projection_CDS_View_RAP: "ZP_<RICEFW id>_[FreeText]"
+      Extension_View: "ZE_<RICEFW id>_[FreeText]"
+      Transactional_View: "ZC_<RICEFW id>TP"
+      Cube_View: "ZI_<RICEFW id>Cube"
+      Query_View: "ZC_<RICEFW id>_[FreeText]Query"
+      Table_Function_View: "ZT_<RICEFW id>_[FreeText]"
+      Value_Help_View: "ZI_[FreeText]VH"
+      Text_View: "ZI_[FreeText]Text"
+      Hierarchy_View: "ZI_[FreeText]Hier"
+    ElementNaming:
+      Selection_Parameter: "p_<FreeText> (max length 8 characters)"
+      Select_Options: "s_<FreeText> (max length 8 characters)"
+      Radiobutton: "rb_<FreeText> (max length 8 characters)"
+      Checkbox: "cb_<FreeText> (max length 8 characters)"
+      Importing_Parameter: "iv_<FreeText>"
+      Exporting_Parameter: "ev_<FreeText>"
+      Changing_Parameter: "cv_<FreeText>"
+      Returning_Parameter: "rv_<FreeText>"
+      Tables_Parameter: "it_/et_/ct_<FreeText>"
+      Local_Variable: "lv_<FreeText>"
+      Local_Constant: "lc_<FreeText>"
+      Local_Reference_Object: "lo_<FreeText>"
+      Local_Reference_Data: "lr_<FreeText>"
+      Global_Variable: "gv_<FreeText>"
+      Global_Constant: "gc_<FreeText>"
+      Member_Variable_Class: "mv_<FreeText>"
+      Member_Constant_Class: "mc_<FreeText>"
