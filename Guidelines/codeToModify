@@ -16,7 +16,7 @@ CLASS zcl_im_me_process_po_cust IMPLEMENTATION.
   "* INITIALIZE – Appelé au début de ME21N/ME22N
   "*-----------------------------------------------------------
   METHOD if_ex_me_process_po_cust~initialize.
-    " → Point d’entrée pour initialiser des données globales
+    " → Point d'entrée pour initialiser des données globales
   ENDMETHOD.
 
 
@@ -32,7 +32,7 @@ CLASS zcl_im_me_process_po_cust IMPLEMENTATION.
   "* PROCESS_HEADER – Traitement niveau entête
   "*-----------------------------------------------------------
   METHOD if_ex_me_process_po_cust~process_header.
-    " Exemple : lire les données d’entête
+    " Exemple : lire les données d'entête
     " DATA(ls_header) = VALUE mepoheader( ).
     " im_header->get_data( RECEIVING re_data = ls_header ).
   ENDMETHOD.
@@ -60,21 +60,53 @@ CLASS zcl_im_me_process_po_cust IMPLEMENTATION.
           ls_item   TYPE mepoitem,
           lv_total  TYPE ekpo-netwr.
 
-    " Récupérer l’entête
+    "*** NOUVEAU - Début des modifications pour contrôle métier ***
+    " Déclaration des variables pour le contrôle métier
+    DATA: lv_doc_type TYPE ekko-bsart,          " *** NOUVEAU - Type de commande
+          lv_plant    TYPE ekpo-werks,          " *** NOUVEAU - Centre
+          lv_threshold TYPE ekpo-netwr VALUE 10000,  " *** NOUVEAU - Seuil autorisé
+          lc_order_type_nb TYPE ekko-bsart VALUE 'NB',  " *** NOUVEAU - Type de commande NB
+          lc_plant_1010 TYPE ekpo-werks VALUE '1010'.   " *** NOUVEAU - Centre 1010
+
+    CONSTANTS: lc_msg_class TYPE sy-msgid VALUE 'ZPO',  " *** NOUVEAU - Classe de message
+               lc_msg_number TYPE sy-msgno VALUE '001'.  " *** NOUVEAU - Numéro de message
+    "*** NOUVEAU - Fin des déclarations ***
+
+    " Récupérer l'entête
     lo_header = im_header.
     IF lo_header IS BOUND.
+
+      "*** NOUVEAU - Récupération du type de document ***
+      lv_doc_type = lo_header->get_doc_type( ).
 
       " Lire les postes
       lo_header->get_items( IMPORTING ex_items = lt_items ).
 
+      "*** NOUVEAU - Début de la logique de contrôle métier ***
+      " Calculer le montant total et vérifier le centre
+      CLEAR lv_total.
       LOOP AT lt_items INTO ls_item.
         lv_total = lv_total + ls_item-netwr.
+
+        "*** NOUVEAU - Récupération du centre (plant) ***
+        " On vérifie le centre du premier poste pour la validation
+        IF sy-tabix = 1.
+          lv_plant = ls_item-werks.
+        ENDIF.
       ENDLOOP.
 
-      " → Ici tu insères ton contrôle métier
-      " IF lv_total > 10000.
-      "   MESSAGE e001(zpo).
-      " ENDIF.
+      "*** NOUVEAU - Contrôle du seuil métier ***
+      " Vérification : Type commande = NB ET Centre = 1010
+      IF lv_doc_type = lc_order_type_nb AND lv_plant = lc_plant_1010.
+        " Si le montant total dépasse le seuil autorisé
+        IF lv_total > lv_threshold.
+          "*** NOUVEAU - Déclenchement du message d'erreur ***
+          MESSAGE e001(zpo).
+          " Message attendu : "La valeur totale dépasse le seuil autorisé de 10 000 EUR
+          " pour une commande NB du centre 1010."
+        ENDIF.
+      ENDIF.
+      "*** NOUVEAU - Fin de la logique de contrôle métier ***
 
     ENDIF.
 
